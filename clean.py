@@ -1,6 +1,18 @@
-import pandas as pd
+from pathlib import Path
 
-sheets = pd.read_excel('data/online_retail_II.xlsx', sheet_name=None)
+import pandas as pd
+import os
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+SOURCE = Path('data/online_retail_II.xlsx')
+CACHE = Path('data/online_retail_II.pkl')
+
+if CACHE.exists() and CACHE.stat().st_mtime > SOURCE.stat().st_mtime:
+    sheets = pd.read_pickle(CACHE)
+else:
+    sheets = pd.read_excel(SOURCE, sheet_name=None)
+    pd.to_pickle(sheets, CACHE)
 
 df = pd.concat(sheets.values(), ignore_index=True)
 
@@ -63,3 +75,25 @@ print(jar.sort_values('Quantity', ascending=False)[['Invoice', 'Quantity', 'Cust
 
 raw = pd.concat(sheets.values(), ignore_index=True)
 print(raw[raw['Quantity'] == -74215][['Invoice', 'Customer ID']])
+
+customers = customers.copy()
+customers['InvoiceMonth'] = customers['InvoiceDate'].dt.to_period('M')
+
+customers['CohortMonth'] = customers.groupby('Customer ID')['InvoiceMonth'].transform('min')
+print(customers[['Customer ID', 'InvoiceMonth', 'CohortMonth']].head(10))
+    
+customers['CohortIndex'] = (customers['InvoiceMonth'] - customers['CohortMonth']).apply(lambda x: x.n)
+print(customers[['Customer ID', 'InvoiceMonth', 'CohortMonth', 'CohortIndex']].sample(10))
+
+cohort_table = customers.groupby(['CohortMonth', 'CohortIndex'])['Customer ID'].nunique().unstack()
+print(cohort_table.iloc[:5, :6])
+
+retention = cohort_table.divide(cohort_table[0], axis=0) * 100
+print(retention.iloc[:5, :6].round(1))
+
+os.makedirs('images', exist_ok=True)
+plt.figure(figsize=(16, 10))
+sns.heatmap(retention, annot=True, fmt='.0f', cmap='Blues', vmax=50)
+plt.title('Monthly customer retention by cohort, %')
+plt.tight_layout()
+plt.savefig('images/retention_heatmap.png', dpi=150)
