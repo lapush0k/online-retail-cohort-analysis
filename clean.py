@@ -97,3 +97,42 @@ sns.heatmap(retention, annot=True, fmt='.0f', cmap='Blues', vmax=50)
 plt.title('Monthly customer retention by cohort, %')
 plt.tight_layout()
 plt.savefig('images/retention_heatmap.png', dpi=150)
+
+snapshot_date = customers['InvoiceDate'].max() + pd.Timedelta(days=1)
+
+rfm = customers.groupby('Customer ID').agg(
+    Recency=('InvoiceDate', lambda x: (snapshot_date - x.max()).days),
+    Frequency=('Invoice', 'nunique'),
+    Monetary=('Revenue', 'sum'),
+)
+print(rfm.shape)
+print(rfm.head())
+
+rfm['R'] = pd.qcut(rfm['Recency'], 5, labels=[5, 4, 3, 2, 1]).astype(int)
+rfm['F'] = pd.qcut(rfm['Frequency'].rank(method='first'), 5, labels=[1, 2, 3, 4, 5]).astype(int)
+rfm['M'] = pd.qcut(rfm['Monetary'].rank(method='first'), 5, labels=[1, 2, 3, 4, 5]).astype(int)
+print(rfm.head())
+
+def segment(row):
+    if row['R'] >= 4 and row['F'] >= 4:
+        return 'Champions'
+    elif row['R'] >= 3 and row['F'] >= 3:
+        return 'Loyal'
+    elif row['R'] >= 4:
+        return 'Recent'
+    elif row['R'] <= 4 and row['F'] >= 3:
+        return 'At Risk'
+    elif row['R'] <=2:
+      return 'Lost'
+    else:
+        return 'Need Attention'
+
+rfm['Segment'] = rfm.apply(segment, axis=1)
+print(rfm['Segment'].value_counts())
+
+summary = rfm.groupby('Segment').agg(
+    Customers=('Monetary', 'count'),
+    Revenue=('Monetary', 'sum'),
+)
+summary['Revenue_share'] = summary['Revenue'] / summary['Revenue'].sum() * 100
+print(summary.sort_values('Revenue', ascending=False).round(1))
