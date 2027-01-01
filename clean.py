@@ -88,8 +88,6 @@ print(top_products)
 
 products = df
 
-top_products = products.groupby('Description')['Revenue'].sum().sort_values(ascending=False).head(10)
-print(top_products)
 
 # Check the largest orders of this jar and find the cancellation of the
 # 74,215-unit order in the raw data.
@@ -200,7 +198,6 @@ print(len(other), other.median())
 stat, p = stats.mannwhitneyu(uk, other)
 print(p)
 
-order_info = products.groupby('Invoice').agg(Revenue=('Revenue', 'sum'), Country=('Country', 'first'))
 
 # Repeat the test with one value per customer (their median order), because
 # orders from the same customer are not independent.
