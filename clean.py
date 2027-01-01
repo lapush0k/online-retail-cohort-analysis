@@ -47,6 +47,14 @@ print(len(customers))
 
 df['Revenue'] = df['Quantity'] * df['Price']
 
+not_products = ['POST', 'DOT', 'C2', 'M', 'm', 'ADJUST', 'ADJUST2', 'B',
+                'AMAZONFEE', 'BANK CHARGES', 'D', 'S', 'TEST001', 'TEST002']
+code = df['StockCode'].astype(str)
+is_service = code.isin(not_products) | code.str.startswith('gift')
+
+print(f'Service rows: {is_service.sum()}, revenue: {df.loc[is_service, "Revenue"].sum():.2f}')
+df = df[~is_service].copy()
+
 print(df['Revenue'].sum())
 customers = df.dropna(subset=['Customer ID'])
 print(len(customers))
@@ -62,12 +70,7 @@ print(f'Revenue per Order: {df["Revenue"].sum()/orders:.2f}')
 top_products = df.groupby('Description')['Revenue'].sum().sort_values(ascending=False).head(10)
 print(top_products)
 
-not_products = ['Manual', 'DOTCOM POSTAGE', 'POSTAGE']
-print(df[df['Description'].isin(not_products)]['StockCode'].unique())
-
-not_products =  ['POST', 'DOT', 'M', 'm']
-
-products = df[~df['StockCode'].isin(not_products)]
+products = df
 
 top_products = products.groupby('Description')['Revenue'].sum().sort_values(ascending=False).head(10)
 print(top_products)
@@ -122,7 +125,7 @@ def segment(row):
         return 'Loyal'
     elif row['R'] >= 4:
         return 'Recent'
-    elif row['R'] <= 4 and row['F'] >= 3:
+    elif row['R'] <= 2 and row['F'] >= 3:
         return 'At Risk'
     elif row['R'] <=2:
       return 'Lost'
@@ -162,7 +165,9 @@ print(p)
 
 order_info = products.groupby('Invoice').agg(Revenue=('Revenue', 'sum'), Country=('Country', 'first'))
 
-orders = customers.groupby(['Invoice', 'Customer ID', 'Country'])['Revenue'].sum().reset_index()
+known = products.dropna(subset=['Customer ID'])
+
+orders = known.groupby(['Invoice', 'Customer ID', 'Country'])['Revenue'].sum().reset_index()
 print(orders.head())
 print(len(orders))
 
@@ -177,7 +182,7 @@ print(len(uk), len(other))
 print(uk.median(), other.median())
 print(mannwhitneyu(uk, other))
 
-known = products.dropna(subset=['Customer ID'])
+
 known_orders = known.groupby('Invoice').agg(Revenue=('Revenue', 'sum'), Country=('Country', 'first'))
 is_uk = known_orders['Country'] == 'United Kingdom'
 print(known_orders.groupby(is_uk)['Revenue'].agg(['count', 'median']))
