@@ -1,4 +1,6 @@
 from pathlib import Path
+from scipy import stats
+from scipy.stats import mannwhitneyu
 
 import pandas as pd
 import os
@@ -136,3 +138,51 @@ summary = rfm.groupby('Segment').agg(
 )
 summary['Revenue_share'] = summary['Revenue'] / summary['Revenue'].sum() * 100
 print(summary.sort_values('Revenue', ascending=False).round(1))
+
+order_values = df.groupby('Invoice')['Revenue'].sum()
+
+print(len(order_values))
+print(order_values.mean())
+print(order_values.median())  
+  
+low, high = stats.t.interval(0.95, len(order_values) - 1,
+                             loc=order_values.mean(),
+                             scale=stats.sem(order_values))
+print(f'95% CI: {low:.2f} - {high:.2f}')
+
+order_info = products.groupby('Invoice').agg(Revenue=('Revenue', 'sum'), Country=('Country', 'first'))
+uk = order_info[order_info['Country'] == 'United Kingdom']['Revenue']
+other = order_info[order_info['Country'] != 'United Kingdom']['Revenue']
+
+print(len(uk), uk.median())
+print(len(other), other.median())
+
+stat, p = stats.mannwhitneyu(uk, other)
+print(p)
+
+order_info = products.groupby('Invoice').agg(Revenue=('Revenue', 'sum'), Country=('Country', 'first'))
+
+orders = customers.groupby(['Invoice', 'Customer ID', 'Country'])['Revenue'].sum().reset_index()
+print(orders.head())
+print(len(orders))
+
+per_client = orders.groupby(['Customer ID', 'Country'])['Revenue'].median().reset_index()
+print(per_client.head())
+print(len(orders), len(per_client))
+
+uk = per_client[per_client['Country'] == 'United Kingdom']['Revenue']
+other = per_client[per_client['Country'] != 'United Kingdom']['Revenue']
+
+print(len(uk), len(other))
+print(uk.median(), other.median())
+print(mannwhitneyu(uk, other))
+
+known = products.dropna(subset=['Customer ID'])
+known_orders = known.groupby('Invoice').agg(Revenue=('Revenue', 'sum'), Country=('Country', 'first'))
+is_uk = known_orders['Country'] == 'United Kingdom'
+print(known_orders.groupby(is_uk)['Revenue'].agg(['count', 'median']))
+
+os.makedirs('outputs', exist_ok=True)
+df.to_csv('outputs/sales.csv', index=False)
+rfm.to_csv('outputs/rfm.csv')
+retention.to_csv('outputs/retention.csv')
